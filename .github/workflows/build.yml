@@ -58,6 +58,17 @@ jobs:
           echo "项目目录：$PROJECT_DIR"
           ls -la "$PROJECT_DIR"
 
+      - name: Fix JVM target
+        run: |
+          FILE="$PROJECT_DIR/app/build.gradle.kts"
+          if [ ! -f "$FILE" ]; then
+            echo "没有找到 app/build.gradle.kts"
+            exit 1
+          fi
+          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' "$FILE"
+          echo "已检查并修复 Java 编译版本"
+          grep -n -A3 'compileOptions' "$FILE"
+
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
