@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'QualityStudio_0.2.0_source.zip'
+      - 'QualityStudio_0.2.0_source11.zip'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -44,7 +44,7 @@ jobs:
       - name: Extract source
         run: |
           mkdir -p source
-          unzip -o QualityStudio_0.2.0_source.zip -d source
+          unzip -o QualityStudio_0.2.0_source11.zip -d source
 
       - name: Locate project
         run: |
