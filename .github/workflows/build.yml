@@ -43,6 +43,32 @@ jobs:
         run: |
           unzip -o QualityStudio_0.2.0_source11.zip -d source
 
+      - name: Fix MainActivity.kt
+        run: |
+          TARGET="source/QualityStudio/app/src/main/java/com/qualitystudio/app/MainActivity.kt"
+          mkdir -p "$(dirname "$TARGET")"
+          cp MainActivity.kt "$TARGET"
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("source/QualityStudio/app/src/main/java/com/qualitystudio/app/MainActivity.kt")
+          s = p.read_text(encoding="utf-8")
+
+          marker = "@Composable\nprivate fun ActionTile("
+          replacement = "@OptIn(ExperimentalMaterial3Api::class)\n@Composable\nprivate fun ActionTile("
+
+          if marker in s:
+              s = s.replace(marker, replacement, 1)
+
+          old = "games.forEach {\n        val gameObject = JSONObject()\n        gameObject.put(\"name\", game.name)\n        gameObject.put(\"packageName\", game.packageName)\n        gameArray.put(gameObject)\n    }"
+
+          new = "games.forEach { game ->\n        val gameObject = JSONObject()\n        gameObject.put(\"name\", game.name)\n        gameObject.put(\"packageName\", game.packageName)\n        gameArray.put(gameObject)\n    }"
+
+          s = s.replace(old, new, 1)
+          p.write_text(s, encoding="utf-8")
+          PY
+
       - name: Build debug APK
         working-directory: source/QualityStudio
         run: gradle --no-daemon assembleDebug
