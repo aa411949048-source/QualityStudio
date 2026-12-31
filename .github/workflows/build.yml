@@ -1,58 +1,71 @@
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
+name: Build QualityStudio APK
 
-android {
-    namespace = "com.qualitystudio.app"
-    compileSdk = 35
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'QualityStudio_0.2.0_source.zip'
+      - '.github/workflows/build.yml'
 
-    defaultConfig {
-        applicationId = "com.qualitystudio.app"
-        minSdk = 24
-        targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-    buildFeatures {
-        compose = true
-    }
+      - name: Accept Android SDK licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.14"
-    }
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
-}
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+      - name: Extract source
+        run: |
+          mkdir -p source
+          unzip -o QualityStudio_0.2.0_source.zip -d source
 
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity-compose:1.9.0")
+      - name: Locate project
+        run: |
+          SETTINGS=$(find source -name settings.gradle.kts -print -quit)
+          if [ -z "$SETTINGS" ]; then
+            echo "没有找到 settings.gradle.kts"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "项目目录：$PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
 
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
 
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
-
-    debugImplementation("androidx.compose.ui:ui-tooling")
-}
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: QualityStudio-debug-apk
+          path: source/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
